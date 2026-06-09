@@ -17,19 +17,24 @@ const News = (props) => {
 
     const updateNews = async () => {
         props.setProgress(10);
-       
-   const url = `/api/news?country=${props.country}&category=${props.category}&page=${page}&pageSize=${props.pageSize}`;
+        // ✅ CHANGE: page=1 fix karo initially
+        const url = `/api/news?country=${props.country}&category=${props.category}&page=1&pageSize=${props.pageSize}`;
         setLoading(true);
-        let data = await fetch(url);
-        let parsedData = await data.json();
-        
-        setArticles(parsedData.articles);
-        setTotalResults(parsedData.totalResults);
+        try {
+            let data = await fetch(url);
+            let parsedData = await data.json();
+            
+            setArticles(parsedData.articles || []);
+            setTotalResults(parsedData.totalResults || 0);
+            setPage(1); // ✅ Reset page to 1
+        } catch (error) {
+            console.error("Error fetching news:", error);
+            setArticles([]);
+        }
         setLoading(false);
         props.setProgress(100);
     }
 
-    
     useEffect(() => {
         document.title = `${capitalizeFirstLetter(props.category)} - NewsMonkey`;
         updateNews();
@@ -37,13 +42,20 @@ const News = (props) => {
     }, []);
 
     const fetchMoreData = async () => {
-        const url = `https://newsapi.org/v2/top-headlines?country=${props.country}&category=${props.category}&apiKey=${props.apiKey}&page=${page + 1}&pageSize=${props.pageSize}`;
-        setPage(page + 1); 
-        let data = await fetch(url);
-        let parsedData = await data.json();
+        const nextPage = page + 1;
+        const url = `/api/news?country=${props.country}&category=${props.category}&page=${nextPage}&pageSize=${props.pageSize}`;
+        
+        setPage(nextPage); 
+        try {
+            let data = await fetch(url);
+            let parsedData = await data.json();
 
-        setArticles(articles.concat(parsedData.articles));
-        setTotalResults(parsedData.totalResults);
+            const newArticles = parsedData.articles || [];
+            setArticles(articles.concat(newArticles));
+            setTotalResults(parsedData.totalResults || 0);
+        } catch (error) {
+            console.error("Error fetching more news:", error);
+        }
     };
 
     return (
@@ -54,15 +66,16 @@ const News = (props) => {
             {loading && <Spinner />}
             
             <InfiniteScroll
-                dataLength={articles.length}
+                dataLength={articles ? articles.length : 0}
                 next={fetchMoreData}
-                hasMore={articles.length !== totalResults}
+                // ✅ CHANGE: Simplified condition
+                hasMore={articles && articles.length !== totalResults}
                 loader={<Spinner />}
             >
                 <div className="container">
                     <div className="row">
-                        {articles.map((element) => {
-                            return <div className="col-md-4" key={element.url}>
+                        {articles && articles.map((element, index) => {
+                            return <div className="col-md-4" key={`${element.url}-${index}`}>
                                 <NewsItem
                                     title={element.title ? element.title : ""}
                                     description={element.description ? element.description : ""}
